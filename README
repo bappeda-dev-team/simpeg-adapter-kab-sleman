@@ -1,0 +1,133 @@
+# SIMPEG Adapter
+
+Digunakan untuk sinkronisasi data dari SIMPEG:
+
+- OPD
+- Jabatan
+- Pegawai
+
+## Menjalankan Aplikasi
+
+Environment variable yang diperlukan:
+
+```env
+SIMPEG_BASE_URL=...
+```
+
+1. Buat file `.env` jika diperlukan.
+2. Tambahkan alamat SIMPEG:
+
+```env
+SIMPEG_BASE_URL=https://simpeg_url_asli
+```
+
+3. Jalankan aplikasi:
+
+```sh
+php -S 0.0.0.0:8080 index.php
+```
+
+## Endpoint
+
+Base URL:
+
+```text
+http://localhost:8080
+```
+
+### Health Check
+
+```http
+GET /health
+```
+
+Contoh:
+
+```sh
+curl http://localhost:8080/health
+```
+
+Response:
+
+```json
+{
+  "status": "UP"
+}
+```
+
+### Master OPD
+
+```http
+GET /api-simpeg/master_opd/{status}
+```
+
+Parameter:
+
+- `0` → non aktif
+- `1` → aktif
+
+Contoh:
+
+```sh
+curl http://localhost:8080/api-simpeg/master_opd/1
+```
+
+### Master Jabatan
+
+```http
+GET /api-simpeg/master_jabatan/{id_opd}
+```
+
+Contoh:
+
+```sh
+curl http://localhost:8080/api-simpeg/master_jabatan/26
+```
+
+### Nominatif ASN
+
+```http
+GET /api-simpeg/list_pegawai/{id_opd}
+```
+
+Contoh:
+
+```sh
+curl http://localhost:8080/api-simpeg/list_pegawai/26
+```
+
+## Deployment
+
+### Docker
+
+#### Build
+
+```sh
+docker build . -t simpeg-adapter:latest
+```
+
+#### Run
+
+```sh
+docker run --rm \
+  -p 8080:8080 \
+  -e SIMPEG_BASE_URL="https://simpeg_url_asli" \
+  simpeg-adapter:latest
+```
+
+### Podman
+
+#### Build
+
+```sh
+podman build . -t simpeg-adapter:latest
+```
+
+#### Run
+
+```sh
+podman run --rm \
+  -p 8080:8080 \
+  -e SIMPEG_BASE_URL="https://simpeg_url_asli" \
+  simpeg-adapter:latest
+```
