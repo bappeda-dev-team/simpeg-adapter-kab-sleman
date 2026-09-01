@@ -46,264 +46,78 @@ function generateToken(string $resource, string $parameter): string
 }
 
 
-function fetchEsakip(
-    string $baseUrl,
-    string $resource,
-    string $parameter
-): array {
+function fetchEsakip(string $base_url, string $resource, string $parameter): mixed
+{
     $token = generateToken($resource, $parameter);
 
     $url = sprintf(
         '%s/%s/%s/%s',
-        $baseUrl,
+        $base_url,
         rawurlencode($resource),
         rawurlencode($parameter),
         $token
     );
 
-    $method = $resource === 'list_pegawai'
-        ? 'PUT'
-        : 'GET';
-
-
-    /*
-     * ============================================================
-     * DEBUG REQUEST
-     * ============================================================
-     */
-
-    error_log('============================================================');
-    error_log('e-SAKIP REQUEST');
-    error_log('============================================================');
-    error_log('Timestamp : ' . date('c'));
-    error_log('Method    : ' . $method);
-    error_log('Resource  : ' . $resource);
-    error_log('Parameter : ' . $parameter);
-    error_log('Token     : ' . $token);
-    error_log('Base URL  : ' . $baseUrl);
-    error_log('URL       : ' . $url);
-
-    error_log('Server IP : ' . ($_SERVER['SERVER_ADDR'] ?? 'unknown'));
-    error_log('Remote IP : ' . ($_SERVER['REMOTE_ADDR'] ?? 'unknown'));
-    error_log('Host      : ' . ($_SERVER['HTTP_HOST'] ?? 'unknown'));
-    error_log('UserAgent : ' . ($_SERVER['HTTP_USER_AGENT'] ?? 'unknown'));
-
+    error_log(
+        sprintf(
+            'e-SAKIP request: resource=%s parameter=%s',
+            $resource,
+            $parameter
+        )
+    );
 
     $ch = curl_init($url);
 
-    if ($ch === false) {
-        error_log('e-SAKIP ERROR: curl_init() failed');
-
-        return [
-            'error' => 'Failed to initialize cURL',
-        ];
-    }
-
-
-    /*
-     * ============================================================
-     * REQUEST HEADERS
-     * ============================================================
-     */
-
-    $requestHeaders = [
-        'Accept: application/json, text/plain, */*',
-        'Accept-Language: id-ID,id;q=0.9,en;q=0.8',
-        'Cache-Control: no-cache',
-        'Pragma: no-cache',
-    ];
-
-
-    /*
-     * ============================================================
-     * CURL CONFIG
-     * ============================================================
-     */
-
     curl_setopt_array($ch, [
         CURLOPT_RETURNTRANSFER => true,
-
-        // Disable redirect sementara untuk debugging.
-        CURLOPT_FOLLOWLOCATION => false,
+        CURLOPT_FOLLOWLOCATION => true,
         CURLOPT_MAXREDIRS => 5,
 
         CURLOPT_CONNECTTIMEOUT => 10,
         CURLOPT_TIMEOUT => 60,
 
-        CURLOPT_CUSTOMREQUEST => $method,
+        CURLOPT_HTTPGET => true,
 
-        CURLOPT_HTTPHEADER => $requestHeaders,
+        CURLOPT_HTTPHEADER => [
+            'Accept: application/json, text/plain, */*',
+        ],
 
         CURLOPT_USERAGENT =>
-        'e-SAKIP-Adapter/1.0',
+        'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) ' .
+            'AppleWebKit/537.36 (KHTML, like Gecko) ' .
+            'Chrome/139.0.0.0 Safari/537.36',
 
         CURLOPT_SSL_VERIFYPEER => true,
         CURLOPT_SSL_VERIFYHOST => 2,
-
-        // Debug cURL verbose output.
-        CURLOPT_VERBOSE => true,
+        // SPECIAL REQUIREMENT
+        CURLOPT_CUSTOMREQUEST => $resource == 'list_pegawai' ? 'PUT' : 'GET',
     ]);
-
-
-    /*
-     * ============================================================
-     * EXECUTE
-     * ============================================================
-     */
-
-    $verboseStream = fopen('php://temp', 'w+');
-
-    if ($verboseStream !== false) {
-        curl_setopt($ch, CURLOPT_STDERR, $verboseStream);
-    }
-
-    $startTime = microtime(true);
 
     $response = curl_exec($ch);
 
-    $duration = microtime(true) - $startTime;
-
-
-    /*
-     * ============================================================
-     * CURL DEBUG
-     * ============================================================
-     */
-
-    if ($verboseStream !== false) {
-        rewind($verboseStream);
-
-        $verboseLog = stream_get_contents($verboseStream);
-
-        error_log(
-            "e-SAKIP CURL VERBOSE:\n" .
-                ($verboseLog !== false ? $verboseLog : '')
-        );
-
-        fclose($verboseStream);
-    }
-
-
-    /*
-     * ============================================================
-     * CURL ERROR
-     * ============================================================
-     */
-
     if ($response === false) {
         $error = curl_error($ch);
-        $errno = curl_errno($ch);
-
-        error_log('============================================================');
-        error_log('e-SAKIP CURL ERROR');
-        error_log('============================================================');
-        error_log('cURL errno : ' . $errno);
-        error_log('cURL error : ' . $error);
-        error_log('Duration   : ' . $duration . ' seconds');
 
         return [
             'error' => 'Failed to connect to e-SAKIP',
-            'curl_errno' => $errno,
             'message' => $error,
         ];
     }
 
-
-    /*
-     * ============================================================
-     * RESPONSE INFO
-     * ============================================================
-     */
-
     $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
     $contentType = curl_getinfo($ch, CURLINFO_CONTENT_TYPE);
-    $effectiveUrl = curl_getinfo($ch, CURLINFO_EFFECTIVE_URL);
-    $primaryIp = curl_getinfo($ch, CURLINFO_PRIMARY_IP);
-    $localIp = curl_getinfo($ch, CURLINFO_LOCAL_IP);
-    $localPort = curl_getinfo($ch, CURLINFO_LOCAL_PORT);
-    $remotePort = curl_getinfo($ch, CURLINFO_PRIMARY_PORT);
-    $totalTime = curl_getinfo($ch, CURLINFO_TOTAL_TIME);
-    $redirectCount = curl_getinfo($ch, CURLINFO_REDIRECT_COUNT);
-    $redirectUrl = curl_getinfo($ch, CURLINFO_REDIRECT_URL);
 
+    error_log("e-SAKIP HTTP status: {$httpCode}");
+    error_log("e-SAKIP Content-Type: {$contentType}");
 
-    /*
-     * ============================================================
-     * RESPONSE DEBUG
-     * ============================================================
+    /**
+     * Jangan gunakan curl_close().
+     * PHP 8.5 sudah deprecated karena tidak diperlukan.
      */
 
-    error_log('============================================================');
-    error_log('e-SAKIP RESPONSE');
-    error_log('============================================================');
-    error_log('HTTP Status    : ' . $httpCode);
-    error_log('Content-Type   : ' . ($contentType ?? 'unknown'));
-    error_log('Effective URL  : ' . ($effectiveUrl ?? 'unknown'));
-    error_log('Primary IP     : ' . ($primaryIp ?? 'unknown'));
-    error_log('Remote Port    : ' . ($remotePort ?? 'unknown'));
-    error_log('Local IP       : ' . ($localIp ?? 'unknown'));
-    error_log('Local Port     : ' . ($localPort ?? 'unknown'));
-    error_log('Total Time     : ' . $totalTime);
-    error_log('Redirect Count : ' . $redirectCount);
-    error_log('Redirect URL   : ' . ($redirectUrl ?? 'none'));
-
-    error_log('------------------------------------------------------------');
-    error_log('e-SAKIP RESPONSE BODY');
-    error_log('------------------------------------------------------------');
-
-    error_log($response);
-
-    error_log('============================================================');
-
-
-    /*
-     * ============================================================
-     * HTTP ERROR
-     * ============================================================
+    /**
+     * Pastikan upstream bukan HTML/Cloudflare.
      */
-
-    if ($httpCode >= 400) {
-        return [
-            'error' => 'Upstream request failed',
-
-            'upstream_status' => $httpCode,
-
-            'content_type' => $contentType,
-
-            'effective_url' => $effectiveUrl,
-
-            'primary_ip' => $primaryIp,
-
-            'local_ip' => $localIp,
-
-            'redirect_url' => $redirectUrl,
-
-            'response' => $response,
-        ];
-    }
-
-
-    /*
-     * ============================================================
-     * EMPTY RESPONSE
-     * ============================================================
-     */
-
-    if (trim($response) === '') {
-        return [
-            'error' => 'Empty response from e-SAKIP',
-            'upstream_status' => $httpCode,
-            'content_type' => $contentType,
-        ];
-    }
-
-
-    /*
-     * ============================================================
-     * DETECT HTML
-     * ============================================================
-     */
-
     if (
         stripos($response, '<html') !== false ||
         stripos($response, '<!doctype html') !== false ||
@@ -314,19 +128,12 @@ function fetchEsakip(
             'error' => 'Upstream returned HTML instead of JSON',
             'upstream_status' => $httpCode,
             'content_type' => $contentType,
-            'effective_url' => $effectiveUrl,
-            'primary_ip' => $primaryIp,
-            'response' => $response,
         ];
     }
 
-
-    /*
-     * ============================================================
-     * PARSE JSON
-     * ============================================================
+    /**
+     * Parse upstream JSON.
      */
-
     try {
         return json_decode(
             $response,
@@ -335,14 +142,6 @@ function fetchEsakip(
             JSON_THROW_ON_ERROR
         );
     } catch (JsonException $e) {
-
-        error_log('============================================================');
-        error_log('e-SAKIP JSON ERROR');
-        error_log('============================================================');
-        error_log('JSON error: ' . $e->getMessage());
-        error_log('Response  : ' . $response);
-        error_log('============================================================');
-
         return [
             'error' => 'Invalid JSON response from e-SAKIP',
             'upstream_status' => $httpCode,
@@ -355,9 +154,7 @@ function fetchEsakip(
 
 
 /*
- * ================================================================
- * ROUTING
- * ================================================================
+ * Routing
  *
  * GET /api-simpeg/{resource}/{parameter}
  */
@@ -376,9 +173,7 @@ $segments = array_values(
 
 
 /*
- * ================================================================
- * METHOD
- * ================================================================
+ * Method
  */
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'GET') {
@@ -391,23 +186,13 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'GET') {
 
 
 /*
- * ================================================================
- * HEALTH
- * ================================================================
+ * Route
  */
-
 if ($path === '/health') {
     jsonResponse([
         'status' => 'UP',
     ]);
 }
-
-
-/*
- * ================================================================
- * ROUTE VALIDATION
- * ================================================================
- */
 
 if (
     count($segments) !== 3 ||
@@ -421,71 +206,24 @@ if (
 }
 
 
-$baseUrl = $simpegBaseUrl;
+$base_url = $simpegBaseUrl;
 $resource = $segments[1];
 $parameter = $segments[2];
 
 
 /*
- * ================================================================
- * FETCH
- * ================================================================
+ * Fetch
  */
 
 try {
-
     $result = fetchEsakip(
-        $baseUrl,
+        $base_url,
         $resource,
         $parameter
     );
 
-
-    /*
-     * Upstream error
-     */
-    if (
-        is_array($result) &&
-        isset($result['error']) &&
-        isset($result['upstream_status'])
-    ) {
-        jsonResponse(
-            $result,
-            502
-        );
-    }
-
-
-    /*
-     * Internal adapter error
-     */
-    if (
-        is_array($result) &&
-        isset($result['error']) &&
-        !isset($result['upstream_status'])
-    ) {
-        jsonResponse(
-            $result,
-            500
-        );
-    }
-
-
-    /*
-     * Success
-     */
     jsonResponse($result);
 } catch (Throwable $e) {
-
-    error_log('============================================================');
-    error_log('e-SAKIP INTERNAL ERROR');
-    error_log('============================================================');
-    error_log('Exception: ' . $e::class);
-    error_log('Message  : ' . $e->getMessage());
-    error_log('File     : ' . $e->getFile());
-    error_log('Line     : ' . $e->getLine());
-    error_log('Trace    : ' . $e->getTraceAsString());
-    error_log('============================================================');
 
     jsonResponse([
         'error' => 'Internal Server Error',
