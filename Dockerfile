@@ -4,9 +4,11 @@ WORKDIR /app
 
 # CA certificates diperlukan untuk HTTPS
 # cURL extension diperlukan oleh index.php
-RUN apk add --no-cache \
-        ca-certificates \
-    && docker-php-ext-install curl
+RUN apk add --update libzip-dev curl-dev ca-certificates &&\
+    docker-php-ext-install curl && \
+    apk del gcc g++ &&\
+    rm -rf /var/cache/apk/*
+
 
 COPY index.php .
 
