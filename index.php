@@ -2,6 +2,11 @@
 
 declare(strict_types=1);
 
+// set timezone
+date_default_timezone_set(
+    getenv('TZ') ?: 'Asia/Jakarta'
+);
+
 header('Content-Type: application/json; charset=utf-8');
 
 $simpegBaseUrl = getenv('SIMPEG_BASE_URL');
@@ -33,11 +38,23 @@ function jsonResponse(mixed $data, int $status = 200): never
 
 function generateToken(string $resource, string $parameter): string
 {
+    $date = date('Ymd');
+
     $value =
         $resource .
         $parameter .
-        date('Ymd') .
+        $date .
         'JQ';
+
+    error_log(
+        sprintf(
+            'Generating token: resource=%s parameter=%s date=%s timezone=%s',
+            $resource,
+            $parameter,
+            $date,
+            date_default_timezone_get()
+        )
+    );
 
     $sha1 = sha1($value);
     $md5  = md5($sha1);
